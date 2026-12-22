@@ -1,5 +1,5 @@
 import { Mic, Paperclip, Send } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createMessage } from "../../apis/createMessage";
 import { useDispatch, useSelector } from "react-redux";
 import { addMessage } from "../../redux/messageSlice";
@@ -16,6 +16,8 @@ import { agents } from "../../utils/agents";
 const ChatInput = () => {
   const [value, setValue] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("auto");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const fileRef = useRef(null);
   const dispatch = useDispatch();
 
   const { selectedConversation, isNewConversation } = useSelector(
@@ -31,6 +33,7 @@ const ChatInput = () => {
     }
   }, [messages]);
 
+  console.log(selectedFile);
   const handleCreateMessage = async () => {
     const prompt = value.trim();
     if (!prompt) return;
@@ -71,11 +74,15 @@ const ChatInput = () => {
 
     setValue("");
 
-    const data = await createMessage({
-      prompt,
-      conversationId: conversation._id,
-      agent: selectedAgent,
-    });
+    const formData = new FormData();
+    formData.append("prompt", prompt);
+    formData.append("conversationId", conversation._id);
+    formData.append("agent", selectedAgent);
+    if (selectedFile) {
+      formData.append("file", selectedFile);
+    }
+
+    const data = await createMessage(formData);
 
     if (data?.agent) {
       setSelectedAgent(data.agent);
@@ -126,7 +133,20 @@ const ChatInput = () => {
         />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1">
-            <button className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer">
+            <input
+              type="file"
+              accept=".pdf , image/*"
+              hidden
+              ref={fileRef}
+              onChange={(e) => {
+                const file = e.target.files[0];
+                if (file) setSelectedFile(file);
+              }}
+            />
+            <button
+              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer"
+              onClick={() => fileRef.current.click()}
+            >
               <Paperclip size={16} />
             </button>
 
