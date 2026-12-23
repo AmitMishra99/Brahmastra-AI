@@ -10,23 +10,30 @@ const groq = new ChatGroq({
   maxTokens: 1024,
 });
 
+const groqVision = new ChatGroq({
+  apiKey: process.env.GROQ_API_KEY,
+  model: "qwen/qwen3.8-27b",
+  temperature: 0.7,
+  maxTokens: 1024,
+  reasoning_effort: "none",
+});
+
 const gemini = new ChatGoogleGenerativeAI({
   apiKey: process.env.GOOGLE_API_KEY,
   model: "gemini-3.6-flash",
   temperature: 0,
-  maxTokens: 1024,
+  maxOutputTokens: 1024,
 });
 
 export const getModel = (agent) => {
   switch (agent) {
     case "chat":
-      return groq;
     case "search":
       return groq;
     case "coding":
       return gemini;
     case "imageRag":
-      return gemini;
+      return groqVision;
     default:
       return groq;
   }
