@@ -1,4 +1,4 @@
-import fs from "fs";
+import fs from "fs/promises";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { PDFParse } from "pdf-parse";
 import { vectorStore } from "../config/vectorDb.js";
@@ -8,10 +8,17 @@ import { deductCredits } from "../utils/deductCredits.js";
 
 export const pdfRagAgent = async (state) => {
   try {
-    const buffer = fs.readFileSync(state.file.path);
+    // 1. Read PDF
+    const buffer = await fs.readFile(state.file.path);
+
+    // 2. Extract PDF text
     const pdf = new PDFParse({ data: buffer });
-    const result = pdf.getText();
+    const result = await pdf.getText();
     const text = result.text;
+
+    if (!text?.trim()) {
+      throw new Error("No readable text found in PDF");
+    }
 
     const splitter = new RecursiveCharacterTextSplitter({
       chunkSize: 1000,
@@ -19,39 +26,61 @@ export const pdfRagAgent = async (state) => {
     });
 
     const docs = await splitter.createDocuments([text]);
+
     const collectionName = `pdf-${state.conversationId}`;
     const store = await vectorStore(docs, collectionName);
 
-    const relvantDocs = await store.similaritySearch(state.prompt, 5);
+    const relevantDocs = await store.similaritySearch(state.prompt, 5);
 
-    const context = relvantDocs.map((d) => d.pageContent).join("/n/n");
-    const llm = await getModel("pdf-rag");
+    const 
+    context = relevantDocs.map((d) => d.pageContent).join("\n\n");
+
+    console.log("similarilty search from vectorDB ");
+
+    const llm = getModel("pdf-rag");
+
     const messages = [
-      new SystemMessage(`You are CortexAI PDF Assistant.  Rules:  
-        - Answer ONLY from the uploaded PDF.  
+      new SystemMessage(`
+        You are CortexAI PDF Assistant.
+
+        Rules:
+        - Answer ONLY from the uploaded PDF.
         - Never make up information.
-        - If the answer is not present in the PDF, reply:  "I couldn't find this information in the uploaded PDF."  
-        - Use Markdown formatting.`),
+        - If the answer is not present in the PDF, reply:
+          "I couldn't find this information in the uploaded PDF."
+        - Use Markdown formatting.
+      `),
+
       new HumanMessage(`
-          Context
-          ${context}
-          Question :
-          ${state.prompt}
-          `),
+        Context:
+        ${context}
+
+        Question:
+        ${state.prompt}
+      `),
     ];
-    const response = llm.invoke(messages);
+
+    const response = await llm.invoke(messages);
+
+    // 7. Deduct credits
     await deductCredits(state.userId, "pdf");
+
     return {
       ...state,
       aiResponse: response.content,
     };
   } catch (error) {
-    console.log("pdfRag.agent error ", error);
+    console.error("PDF RAG Agent Error:", error);
+
     return {
       ...state,
-      aiResponse: "Failed to analyze pdf",
+      aiResponse: "Failed to analyze PDF.",
     };
   } finally {
-    fs.unlinkSync(state.file.path);
+    if (state.file?.path) {
+      await fs.unlink(state.file.path).catch((err) => {
+        console.error("PDF cleanup error:", err);
+      });
+    }
   }
 };

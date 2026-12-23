@@ -5,10 +5,15 @@ dotenv.config();
 
 export const vectorStore = async (docs, collectionName) => {
   try {
-    return await QdrantVectorStore.fromExistingCollection(docs, embeddings, {
-      url: process.env.QUDRANT_URL,
+    const store = await QdrantVectorStore.fromDocuments(docs, embeddings, {
+      url: process.env.QDRANT_URL,
       collectionName,
       apiKey: process.env.QDRANT_API_KEY,
     });
-  } catch {}
+
+    return store;
+  } catch (error) {
+    console.error("Qdrant Vector Store Error:", error);
+    throw error;
+  }
 };
