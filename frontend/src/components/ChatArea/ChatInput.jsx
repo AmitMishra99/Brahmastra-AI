@@ -1,4 +1,4 @@
-import { Mic, Paperclip, Send } from "lucide-react";
+import { FileText, Mic, Paperclip, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createMessage } from "../../apis/createMessage";
 import { useDispatch, useSelector } from "react-redux";
@@ -83,6 +83,7 @@ const ChatInput = () => {
     }
 
     const data = await createMessage(formData);
+    setSelectedFile(null);
 
     if (data?.agent) {
       setSelectedAgent(data.agent);
@@ -124,6 +125,39 @@ const ChatInput = () => {
             );
           })}
         </div>
+
+        {selectedFile && (
+          <div className="my-3">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white[0.04 px-3 py-2">
+              {selectedFile?.type === "application/pdf" ? (
+                <FileText size={16} className="text-red-400" />
+              ) : (
+                selectedFile?.type.startsWith("image/") && (
+                  <img
+                    src={URL.createObjectURL(selectedFile)}
+                    className="h-10 w-10 rounded-xl object-cover mt-3"
+                  />
+                )
+              )}
+              <div>
+                <p className="text-xs text-white">{selectedFile?.name}</p>
+                <p className="text-[10px] text-slate-500">
+                  {Math.ceil(selectedFile.size)}KB
+                </p>
+              </div>
+
+              <button
+                className="ml-2"
+                onClick={() => {
+                  setSelectedFile(null);
+                  fileRef.current.value = null;
+                }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
         <textarea
           rows={3}
           onChange={(e) => setValue(e.target.value)}
